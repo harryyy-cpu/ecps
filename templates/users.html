@@ -1,0 +1,87 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1>User Management</h1>
+        <p>Only you (the admin) can see registered accounts. {{ users|length }} account(s) in total.</p>
+    </div>
+</div>
+
+<div class="card">
+    <div class="card-header">
+        <span class="card-dot"></span>
+        <span class="card-title">Add New User</span>
+    </div>
+    <form method="POST" style="display:grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap:12px;">
+        <input type="hidden" name="action" value="add">
+        <input type="text" name="fullname" class="form-control" placeholder="Full Name" required>
+        <input type="text" name="username" class="form-control" placeholder="Username" required minlength="3">
+        <input type="email" name="email" class="form-control" placeholder="Email Address" required>
+        <div class="pw-wrap">
+            <input type="password" name="password" class="form-control" placeholder="Password (min. 6)" required minlength="6">
+            <button type="button" class="pw-toggle" onclick="togglePw(this)" aria-label="Show password">Show</button>
+        </div>
+        <button type="submit" class="btn btn-primary">Add User</button>
+    </form>
+</div>
+
+<div class="card">
+    <div class="card-header">
+        <span class="card-dot"></span>
+        <span class="card-title">System Users Directory</span>
+    </div>
+    <div style="overflow-x:auto;">
+        <table>
+            <thead>
+                <tr>
+                    <th>#</th>
+                    <th>Name</th>
+                    <th>Date Created</th>
+                    <th>Email</th>
+                    <th>Role</th>
+                    <th>Predictions</th>
+                    <th>Status</th>
+                    <th>Action</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for u in users %}
+                <tr>
+                    <td>{{ u.id }}</td>
+                    <td>
+                        <div class="user-cell">
+                            <div class="avatar-circle">{{ u.fullname[0]|upper }}</div>
+                            <div>
+                                <div>{{ u.fullname }}</div>
+                                <small style="color:#71717a; font-weight:400;">@{{ u.username }}</small>
+                            </div>
+                        </div>
+                    </td>
+                    <td>{{ (u.created_at or '—')[:10] }}</td>
+                    <td>{{ u.email }}</td>
+                    <td>{{ u.role }}</td>
+                    <td>{{ u.pred_count }}</td>
+                    <td><span class="status-dot {{ 'off' if u.status != 'Active' }}">{{ u.status }}</span></td>
+                    <td style="white-space:nowrap;">
+                        {% if u.id != me.id %}
+                        <form method="POST" style="display:inline;">
+                            <input type="hidden" name="action" value="toggle">
+                            <input type="hidden" name="user_id" value="{{ u.id }}">
+                            <button type="submit" class="btn btn-amber btn-sm">{{ 'Disable' if u.status == 'Active' else 'Enable' }}</button>
+                        </form>
+                        <form method="POST" style="display:inline;" onsubmit="return confirm('Remove @{{ u.username }} and all of their predictions?');">
+                            <input type="hidden" name="action" value="delete">
+                            <input type="hidden" name="user_id" value="{{ u.id }}">
+                            <button type="submit" class="btn btn-danger btn-sm">Remove</button>
+                        </form>
+                        {% else %}
+                        <small style="color:#71717a;">(you)</small>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

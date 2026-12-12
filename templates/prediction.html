@@ -1,0 +1,141 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1>Consumption Prediction & Simulation</h1>
+        <p>Choose a location and set the household parameters to forecast kWh usage and the bill</p>
+    </div>
+</div>
+
+<div class="grid-pred">
+    <div class="card">
+        <div class="card-header">
+            <span class="card-dot"></span>
+            <span class="card-title">Configure Parameters</span>
+        </div>
+        <form method="POST" id="predForm">
+            <div class="form-group">
+                <label>Location / Electric Provider</label>
+                <select name="location" id="location" class="form-control">
+                    {% for name, (rate, temp) in locations.items() %}
+                    <option value="{{ name }}" data-rate="{{ rate }}" data-temp="{{ temp }}" {{ 'selected' if name == form.location }}>{{ name }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <div class="form-group">
+                <label>Price per kWh (₱) <span class="val-tag" id="rate-val">₱{{ '%.2f'|format(form.rate) }}</span></label>
+                <input type="number" step="0.01" min="0.01" max="100" name="rate" id="rate-input" class="form-control" value="{{ form.rate }}" required>
+                <small style="color:#71717a;">Auto-filled from the location. You can change it to match your own bill.</small>
+            </div>
+
+            <div class="form-group">
+                <label>Average Temperature (°C) <span class="val-tag" id="temp-val">{{ form.temp }} °C</span></label>
+                <input type="range" min="20" max="42" step="0.5" value="{{ form.temp }}" data-target="temp-input" data-tag="temp-val" data-suffix=" °C">
+                <input type="number" step="0.1" min="10" max="50" name="temp" id="temp-input" class="form-control" value="{{ form.temp }}" required style="margin-top:8px;">
+            </div>
+
+            <div class="form-group">
+                <label>Number of Occupants <span class="val-tag" id="occ-val">{{ form.occupants }} persons</span></label>
+                <input type="range" min="1" max="15" step="1" value="{{ form.occupants }}" data-target="occ-input" data-tag="occ-val" data-suffix=" persons">
+                <input type="number" min="1" max="30" name="occupants" id="occ-input" class="form-control" value="{{ form.occupants }}" required style="margin-top:8px;">
+            </div>
+
+            <div class="form-group">
+                <label>Active Appliances <span class="val-tag" id="app-val">{{ form.appliances }} units</span></label>
+                <input type="range" min="1" max="30" step="1" value="{{ form.appliances }}" data-target="app-input" data-tag="app-val" data-suffix=" units">
+                <input type="number" min="1" max="60" name="appliances" id="app-input" class="form-control" value="{{ form.appliances }}" required style="margin-top:8px;">
+            </div>
+
+            <div class="live-box">
+                <span>Live estimate</span>
+                <strong><span id="live-kwh">–</span> kWh &nbsp;·&nbsp; ₱<span id="live-bill">–</span></strong>
+            </div>
+
+            <button type="submit" class="btn btn-primary">Run Prediction</button>
+        </form>
+
+        {% if latest %}
+        <div style="margin-top:20px; padding:18px; background:#18181b; color:#ffffff; border-radius:14px; border-left:5px solid #f59e0b;">
+            <div style="font-size:11px; color:#fbbf24; font-weight:700; text-transform:uppercase;">Saved Forecast</div>
+            <div style="font-size:28px; font-weight:800; margin:4px 0;">{{ latest.kwh }} kWh</div>
+            <div style="font-size:16px; color:#f59e0b; font-weight:700;">Estimated Bill: ₱{{ '{:,.2f}'.format(latest.bill) }}</div>
+            <small style="color:#a1a1aa;">{{ latest.location }} · ₱{{ '%.2f'|format(latest.rate) }} per kWh</small>
+        </div>
+        {% endif %}
+    </div>
+
+    <div class="card">
+        <div class="card-header">
+            <span class="card-dot"></span>
+            <span class="card-title">Dataset Consumption Pattern</span>
+        </div>
+        <canvas id="predChart" height="260"></canvas>
+        <p style="font-size:12px; color:#71717a; margin-top:10px;">
+            Amber dots are real records from the dataset. The dashed line is the Multiple Linear Regression fit for your occupants and appliances, and the red marker is your current settings. Move the sliders and the chart updates instantly. Hover over any point for details.
+        </p>
+    </div>
+</div>
+
+<div class="card">
+    <div class="card-header">
+        <span class="card-dot"></span>
+        <span class="card-title">{{ 'All Predictions (all users)' if is_admin else 'My Prediction History' }}</span>
+    </div>
+    <div style="overflow-x:auto;">
+        <table>
+            <thead>
+                <tr>
+                    <th>ID</th>
+                    {% if is_admin %}<th>User</th>{% endif %}
+                    <th>Location</th>
+                    <th>Temp</th>
+                    <th>Occupants</th>
+                    <th>Appliances</th>
+                    <th>Rate</th>
+                    <th>Usage</th>
+                    <th>Bill</th>
+                    <th>Timestamp</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for row in history %}
+                <tr>
+                    <td>{{ row.id }}</td>
+                    {% if is_admin %}<td>@{{ row.username }}</td>{% endif %}
+                    <td>{{ row.location or '—' }}</td>
+                    <td>{{ row.temp }} °C</td>
+                    <td>{{ row.occupants }}</td>
+                    <td>{{ row.appliances }}</td>
+                    <td>{% if row.rate %}₱{{ '%.2f'|format(row.rate) }}{% else %}—{% endif %}</td>
+                    <td style="font-weight:700; color:#d97706;">{{ row.kwh }} kWh</td>
+                    <td style="font-weight:700; color:#18181b;">₱{{ '{:,.2f}'.format(row.bill) }}</td>
+                    <td style="color:#71717a;">{{ (row.created_at or '')[:16] }}</td>
+                </tr>
+                {% else %}
+                <tr><td colspan="{{ 10 if is_admin else 9 }}" style="text-align:center; color:#71717a;">No predictions yet. Adjust the parameters and click Run Prediction.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script src="{{ url_for('static', filename='chart.umd.js') }}"></script>
+<script src="{{ url_for('static', filename='charts.js') }}"></script>
+<script>
+    var chart = predictionChart('predChart', {{ chart|tojson }});
+    var f = document.getElementById('predForm');
+    function val(id) { return parseFloat(document.getElementById(id).value) || 0; }
+    function refresh() {
+        var temp = val('temp-input'), occ = val('occ-input'), app = val('app-input'), rate = val('rate-input');
+        chart.refresh(temp, occ, app);
+        var kwh = chart.estimate(temp, occ, app);
+        document.getElementById('live-kwh').textContent = kwh.toFixed(2);
+        document.getElementById('live-bill').textContent = (kwh * rate).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+    f.addEventListener('input', refresh);
+    document.getElementById('location').addEventListener('change', refresh);
+    refresh();
+</script>
+{% endblock %}

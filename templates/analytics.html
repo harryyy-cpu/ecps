@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1>Analytics Dashboard</h1>
+        <p>Statistical insights and factor impact across {{ "{:,}".format(stats.rows) }} dataset records</p>
+    </div>
+</div>
+
+<div class="metric-tiles">
+    <div class="tile tile-amber"><div><small>Average Consumption</small><h3>{{ stats.avg }} kWh</h3></div></div>
+    <div class="tile tile-dark"><div><small>Peak Consumption</small><h3 style="color:#fbbf24;">{{ stats.max }} kWh</h3></div></div>
+    <div class="tile tile-gold"><div><small>Minimum Consumption</small><h3>{{ stats.min }} kWh</h3></div></div>
+    <div class="tile tile-slate"><div><small>Mean Ambient Temp</small><h3>{{ stats.avg_temp }} °C</h3></div></div>
+</div>
+
+<div class="grid-dash">
+    <div class="card">
+        <div class="card-header">
+            <span class="card-dot"></span>
+            <span class="card-title">Average Consumption by Occupants</span>
+        </div>
+        <canvas id="occChart" height="220"></canvas>
+    </div>
+    <div class="card">
+        <div class="card-header">
+            <span class="card-dot"></span>
+            <span class="card-title">Consumption Impact by Factor</span>
+        </div>
+        <div class="donut-box">
+            <canvas id="factorChart"></canvas>
+            <div class="donut-center"><strong>{{ stats.accuracy }}%</strong><span>R² (test)</span></div>
+        </div>
+        <p style="font-size:12px; color:#71717a; text-align:center; margin-top:8px;">
+            Learned coefficients [b0, Temp, Occ, App]: <strong>{{ stats.coef }}</strong><br>
+            Test R²: <strong>{{ stats.accuracy }}%</strong> &nbsp;|&nbsp; Mean Absolute Error: <strong>{{ stats.mae }} kWh</strong>
+        </p>
+    </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script src="{{ url_for('static', filename='chart.umd.js') }}"></script>
+<script src="{{ url_for('static', filename='charts.js') }}"></script>
+<script>
+    var DATA = {{ chart|tojson }};
+    occupantsChart('occChart', DATA);
+    factorChart('factorChart', DATA);
+</script>
+{% endblock %}
